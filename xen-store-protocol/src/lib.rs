@@ -97,6 +97,8 @@ pub enum Operation {
     TransactionEnd = 7,
     /// Write a path followed by a NUL and its value.
     Write = 11,
+    /// Remove a node and its descendants inside the existing permission scope.
+    Remove = 13,
 }
 
 /// Failure of transport, message validation or a daemon operation.

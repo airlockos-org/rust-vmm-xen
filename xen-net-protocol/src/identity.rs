@@ -36,6 +36,20 @@ pub fn domain_matches(bytes: &[u8], expected: u16) -> (matched: bool)
     }
 }
 
+/// Match a driver-owned XenStore lease marker to its exact nonreused handle.
+/// Libxl recreates the backend directory on each device addition; its ACL gives
+/// the frontend read access only. The runtime writes this marker once in the
+/// setup transaction, then checks it after mapping rings and on observations.
+/// This compares an observation; only the live resource owner has authority.
+pub fn lease_matches(bytes: &[u8], handle: u32) -> (matched: bool)
+    ensures matched == (valid_token(bytes@) && number(bytes@) == handle),
+{
+    match Id::parse_token(bytes) {
+        Some(value) => value.wire() == handle,
+        None => false,
+    }
+}
+
 /// A well-formed own-domain label, not authorization to choose a domain.
 fn own_domain(bytes: &[u8]) -> (valid: bool)
     ensures valid == (valid_token(bytes@) && number(bytes@) < 0x7ff0),

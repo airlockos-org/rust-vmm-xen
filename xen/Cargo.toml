@@ -11,6 +11,7 @@ version = "0.1.0"
 edition = "2018"
 
 [dependencies]
+xen-vchan-protocol = { path = "../xen-vchan-protocol" }
 xen-guest-core = { path = "../xen-guest-core" }
 xen-net-protocol = { path = "../xen-net-protocol" }
 xen-store-protocol = { path = "../xen-store-protocol" }

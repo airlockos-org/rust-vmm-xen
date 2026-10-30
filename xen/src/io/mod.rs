@@ -12,6 +12,8 @@ pub mod store;
 
 pub mod net;
 
+pub mod vchan;
+
 #[repr(C)]
 #[derive(VolatileFieldAccess)]
 pub struct XenConsInterface {
