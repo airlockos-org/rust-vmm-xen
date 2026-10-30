@@ -32,8 +32,7 @@ fn get(bytes: &[u8; 32], at: usize) -> (value: u32)
     requires at <= 28,
     ensures value == word(bytes@, at as int),
 {
-    bytes[at] as u32 + bytes[at+1] as u32*256
-        + bytes[at+2] as u32*65536 + bytes[at+3] as u32*16777216
+    vstd::bytes::u32_from_le_bytes(&bytes[at..at+4])
 }
 
 /// A fresh native server bootstrap for this supported bounded profile.
