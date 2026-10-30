@@ -200,6 +200,11 @@ enum Phase {
     Failed,
 }
 
+/// Peer flags or the current stream phase prohibit a live observation.
+/// The lifetime is failed and must remain quarantined until owner teardown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InvalidState;
+
 /// One native stream lifetime. A peer cannot revive an observed close by
 /// changing its shared live byte back to one; reconnect requires another owner.
 pub struct Life {
@@ -248,7 +253,7 @@ impl Life {
     /// Interpret one private native live-byte snapshot. An observed peer close
     /// is terminal even if the shared byte later changes; impossible byte values
     /// or alteration of the client-owned live byte quarantine this lifetime.
-    pub fn observe(&mut self, client: u8, server: u8) -> (state: Result<bool, ()>)
+    pub fn observe(&mut self, client: u8, server: u8) -> (state: Result<bool, InvalidState>)
         ensures match state {
             Ok(true) => old(self).live() && client == 1 && server == 1 && final(self).live(),
             Ok(false) => final(self).peer_closed()
@@ -265,7 +270,7 @@ impl Life {
             if server == 0 { self.phase = Phase::PeerClosed; return Ok(false); }
         }
         self.phase = Phase::Failed;
-        Err(())
+        Err(InvalidState)
     }
 
     /// Begin cleanup exactly once after a complete open or a known peer close.
