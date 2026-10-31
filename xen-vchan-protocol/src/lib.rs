@@ -23,8 +23,7 @@ pub const PAGE: usize = 4096;
 
 /// Native little-endian 32-bit word in a private bootstrap snapshot.
 pub open spec fn word(bytes: Seq<u8>, at: int) -> int {
-    bytes[at] as int + bytes[at+1] as int*256
-        + bytes[at+2] as int*65536 + bytes[at+3] as int*16777216
+    vstd::bytes::spec_u32_from_le_bytes(bytes.subrange(at, at+4)) as int
 }
 
 /// Decode one fixed native word without dereferencing peer memory.
@@ -213,20 +212,23 @@ pub struct Life {
 }
 
 impl Life {
+    /// This charged lifetime has not completed its original bootstrap.
+    pub closed spec fn is_opening(&self) -> bool { matches!(self.phase, Phase::Opening) }
+
     /// Stream currently admits byte operations.
-    pub closed spec fn live(&self) -> bool { self.phase == Phase::Connected }
+    pub closed spec fn live(&self) -> bool { matches!(self.phase, Phase::Connected) }
 
     /// Known peer close remains terminal for data while explicit close is possible.
-    pub closed spec fn peer_closed(&self) -> bool { self.phase == Phase::PeerClosed }
+    pub closed spec fn peer_closed(&self) -> bool { matches!(self.phase, Phase::PeerClosed) }
 
     /// Uncertain state prohibits automatic cleanup/replay and any reopening.
-    pub closed spec fn failed(&self) -> bool { self.phase == Phase::Failed }
+    pub closed spec fn failed(&self) -> bool { matches!(self.phase, Phase::Failed) }
 
     /// Resource-release stage has begun, independently of individual syscall results.
-    pub closed spec fn closing(&self) -> bool { self.phase == Phase::Closing }
+    pub closed spec fn closing(&self) -> bool { matches!(self.phase, Phase::Closing) }
 
     /// All resources have confirmed release and the runtime may return its charge.
-    pub closed spec fn released(&self) -> bool { self.phase == Phase::Released }
+    pub closed spec fn released(&self) -> bool { matches!(self.phase, Phase::Released) }
 
     /// Create a new charged lifetime before its first mapping/binding effect.
     pub fn opening() -> (life: Self)
@@ -236,11 +238,11 @@ impl Life {
     /// Admit data only after the runtime confirms every bootstrap effect. A
     /// rejected or repeated completion never revives an older lifetime.
     pub fn opened(&mut self, complete: bool) -> (accepted: bool)
-        ensures accepted == (old(self).phase == Phase::Opening && complete),
+        ensures accepted == (old(self).is_opening() && complete),
             accepted ==> final(self).live(),
             !accepted ==> final(self).failed(),
     {
-        if self.phase == Phase::Opening && complete { self.phase = Phase::Connected; true }
+        if matches!(self.phase, Phase::Opening) && complete { self.phase = Phase::Connected; true }
         else { self.phase = Phase::Failed; false }
     }
 
@@ -248,7 +250,7 @@ impl Life {
     /// stream or a known peer close. Failed/partially opened owners are excluded.
     pub fn can_observe(&self) -> (yes: bool)
         ensures yes == (self.live() || self.peer_closed()),
-    { self.phase == Phase::Connected || self.phase == Phase::PeerClosed }
+    { matches!(self.phase, Phase::Connected) || matches!(self.phase, Phase::PeerClosed) }
 
     /// Interpret one private native live-byte snapshot. An observed peer close
     /// is terminal even if the shared byte later changes; impossible byte values
@@ -264,8 +266,8 @@ impl Life {
             old(self).live() && client == 1 && server == 1 ==> matches!(state, Ok(true)),
             old(self).live() && client == 1 && server == 0 ==> matches!(state, Ok(false)),
     {
-        if self.phase == Phase::PeerClosed { return Ok(false); }
-        if self.phase == Phase::Connected && client == 1 {
+        if matches!(self.phase, Phase::PeerClosed) { return Ok(false); }
+        if matches!(self.phase, Phase::Connected) && client == 1 {
             if server == 1 { return Ok(true); }
             if server == 0 { self.phase = Phase::PeerClosed; return Ok(false); }
         }
@@ -278,7 +280,7 @@ impl Life {
         ensures accepted == (old(self).live() || old(self).peer_closed()),
             accepted ==> final(self).closing(), !accepted ==> final(self).failed(),
     {
-        if self.phase == Phase::Connected || self.phase == Phase::PeerClosed {
+        if matches!(self.phase, Phase::Connected) || matches!(self.phase, Phase::PeerClosed) {
             self.phase = Phase::Closing; true
         } else { self.phase = Phase::Failed; false }
     }
@@ -289,7 +291,7 @@ impl Life {
         ensures released == (old(self).closing() && complete),
             released ==> final(self).released(), !released ==> final(self).failed(),
     {
-        if self.phase == Phase::Closing && complete { self.phase = Phase::Released; true }
+        if matches!(self.phase, Phase::Closing) && complete { self.phase = Phase::Released; true }
         else { self.phase = Phase::Failed; false }
     }
 
