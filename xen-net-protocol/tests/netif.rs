@@ -190,7 +190,7 @@ fn explicit_lifecycle_and_wrong_direction_completion() {
 }
 
 /// Backend decoding honors native padding, exact completion identities, and
-/// rejects fragments/offload requests before any grant-copy effect is issued.
+/// rejects fragments/extra-info before any grant-copy effect is issued.
 #[test]
 fn backend_descriptor_snapshot_and_native_completion() {
     use xen_net_protocol::{backend, queue::Back};
@@ -203,6 +203,8 @@ fn backend_descriptor_snapshot_and_native_completion() {
     assert_eq!(packet.response(true), [0x55, 0x66, 0, 0]);
     assert!(backend::transmit(&peer).is_err());
     assert!(backend::transmit(&[1, 0, 0, 0, 0, 0, 4, 0, 1, 0, 64, 0]).is_err());
+    let partial = backend::transmit(&[1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 64, 0]).unwrap();
+    assert!(partial.checksum_blank());
     let buffer = backend::receive_buffer(&[0x55, 0x66, 0xff, 0xff, 0x11, 0x22, 0x33, 0x44]);
     assert_eq!(buffer.grant(), 0x44332211);
     assert_eq!(

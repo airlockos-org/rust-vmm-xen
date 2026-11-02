@@ -34,7 +34,7 @@ pub const SLOTS: u32 = 256;
 pub enum Invalid {
     /// Response identity does not belong to the posted buffer.
     Identity,
-    /// Fragment, extra-info or checksum-completion flags were not negotiated.
+    /// Fragment or extra-info flags are outside the single-descriptor profile.
     Flags,
     /// Length/offset would access outside the one authorized grant page.
     Bounds,

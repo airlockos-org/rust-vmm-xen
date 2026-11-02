@@ -29,6 +29,8 @@ pub struct Transmit {
     id: u16,
     /// Validated source range, wholly inside the one grant page.
     frame: Frame,
+    /// Standard NETTXF_csum_blank asks the backend to complete TCP/UDP checksum.
+    checksum_blank: bool,
 }
 
 impl Transmit {
@@ -46,6 +48,14 @@ impl Transmit {
 
     /// Validated packet length.
     pub closed spec fn size(&self) -> usize { self.frame.size() }
+
+    /// Whether the original descriptor requests checksum completion.
+    pub closed spec fn deferred(&self) -> bool { self.checksum_blank }
+
+    /// Request software checksum completion on the private copied frame.
+    pub fn checksum_blank(&self) -> (blank: bool)
+        ensures blank == self.deferred(),
+    { self.checksum_blank }
 
     /// Source grant for a synchronous copy from this interface's exact peer.
     pub fn grant(&self) -> (grant: u32)
@@ -83,23 +93,24 @@ impl Transmit {
 }
 
 /// Accept a normal complete frontend packet, not fragments or extra records.
-/// data_validated is only a checksum hint. CHECKSUM_PARTIAL is unsupported and
-/// must have been disabled by XenStore feature negotiation before connection.
+/// data_validated is only a hint. The backend must complete csum_blank on its
+/// private copy before exposing bytes; ordinary Linux IPv4 requires this path.
 pub fn transmit(bytes: &[u8; 12]) -> (packet: Result<Transmit, Invalid>)
     ensures match packet {
         Ok(value) => value.valid() && value.reference() == word32(bytes@, 0)
             && value.identity() == word16(bytes@, 8) && value.start() == word16(bytes@, 4)
-            && value.size() == word16(bytes@, 10) && (word16(bytes@, 6) == 0 || word16(bytes@, 6) == 2),
-        Err(_) => !((word16(bytes@, 6) == 0 || word16(bytes@, 6) == 2)
+            && value.size() == word16(bytes@, 10) && word16(bytes@, 6) <= 3
+            && value.deferred() == (word16(bytes@, 6) == 1 || word16(bytes@, 6) == 3),
+        Err(_) => !(word16(bytes@, 6) <= 3
             && 0 < word16(bytes@, 10) && word16(bytes@, 4) + word16(bytes@, 10) <= PAGE),
     },
 {
     let flags = get16(bytes, 6);
-    if flags != 0 && flags != 2 { return Err(Invalid::Flags); }
+    if flags > 3 { return Err(Invalid::Flags); }
     let offset = get16(bytes, 4) as usize;
     let length = get16(bytes, 10) as usize;
     if length == 0 || length > PAGE || offset > PAGE-length { return Err(Invalid::Bounds); }
-    Ok(Transmit { grant: get32(bytes, 0), id: get16(bytes, 8), frame: Frame { offset, length } })
+    Ok(Transmit { grant: get32(bytes, 0), id: get16(bytes, 8), frame: Frame { offset, length }, checksum_blank: flags == 1 || flags == 3 })
 }
 
 /// A frontend receive buffer. Padding is ignored: native ring unions may retain
