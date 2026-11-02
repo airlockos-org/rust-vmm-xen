@@ -53,6 +53,7 @@ extern crate alloc;
 use alloc::vec::Vec;
 pub mod domain;
 pub mod ring;
+pub mod shutdown;
 pub mod transaction;
 pub mod watches;
 

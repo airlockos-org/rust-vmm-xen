@@ -11,7 +11,7 @@ extern crate alloc;
 use alloc::vec::Vec;
 
 pub use xen_store_protocol::{
-    domain, ring, text_length, transaction, watches, Error, Operation, Transport, Watch,
+    domain, ring, shutdown, text_length, transaction, watches, Error, Operation, Transport, Watch,
     MAX_PAYLOAD, MAX_WATCHES,
 };
 
